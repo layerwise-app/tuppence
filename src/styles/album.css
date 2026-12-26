@@ -128,6 +128,12 @@ em { font-style: normal; color: var(--ink-soft); }
 .dark .banner { background: color-mix(in oklab, var(--stamp) 7%, transparent); }
 .banner p { flex: 1 1 340px; }
 .banner a { text-decoration: underline; text-underline-offset: 3px; }
+/* The sample notice: in full on Home, 1 line elsewhere, 2 short lines on phones. */
+.sample-short, .banner-slim .sample-full { display: none; }
+.banner-slim .sample-short { display: block; }
+.banner-slim { padding: 3px 14px; margin-bottom: 20px; font-size: 14.5px; }
+.banner-slim p { flex: 1 1 0; }
+.banner-slim .btn { border: 0; background: none; padding: 0; min-height: 32px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .banner-alarm { border-color: var(--vermilion); border-left-width: 5px; }
 
 .plain-list { list-style: none; margin: 0; padding: 0; }
@@ -225,6 +231,9 @@ input[type='checkbox'], input[type='radio'] { accent-color: var(--blue); width: 
 .caption { display: grid; justify-items: center; gap: 1px; padding: 6px 0 0; text-align: center; font-size: 13px; line-height: 1.25; width: max(100%, 104px); }
 .caption-name { font-weight: 620; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
 .caption-date { color: var(--ink-soft); }
+.caption { grid-template-columns: 100%; }
+.caption > span { white-space: nowrap; }
+.caption > .caption-name { max-width: 100%; white-space: normal; }
 .caption-flag { color: var(--vermilion-ink); font-weight: 640; }
 
 /* ----------------------------------------------------------- Picked up */
@@ -392,6 +401,11 @@ body:has(.bulk) [data-sonner-toaster] { bottom: 112px !important; }
   .tab .long { display: none; }
   .tab .short { display: inline; }
   .page-head { margin-bottom: 22px; }
+  .banner-sample { flex-wrap: nowrap; gap: 14px; padding: 2px 12px; margin-bottom: 18px; font-size: 13.5px; line-height: 1.35; }
+  .banner-sample p { flex: 1 1 0; min-width: 0; }
+  .banner-sample .sample-full { display: none; }
+  .banner-sample .sample-short { display: block; }
+  .banner-sample .btn { border: 0; background: none; padding: 0; min-height: 44px; font-size: 13.5px; font-weight: 600; white-space: nowrap; text-decoration: underline; text-underline-offset: 3px; }
   .page-aside { width: 100%; }
   .btn, .choices button { min-height: 44px; }
   .safe-number { font-size: 60px; }
@@ -490,7 +504,7 @@ body:has(.bulk) [data-sonner-toaster] { bottom: 112px !important; }
 .unsure { color: var(--vermilion-ink); }
 
 .mail { position: relative; margin-bottom: 36px; }
-.bundle { width: 176px; margin: 0 auto 26px; padding: 13px 10px; text-align: center; background: var(--stamp); color: #1a2744; box-shadow: 0 3px 0 -1px color-mix(in oklab, var(--stamp) 82%, black), 0 6px 0 -2px color-mix(in oklab, var(--stamp) 90%, black), var(--shadow); }
+.bundle { position: relative; z-index: 3; width: 176px; margin: 0 auto 26px; padding: 13px 10px; text-align: center; background: var(--stamp); color: #1a2744; box-shadow: 0 3px 0 -1px color-mix(in oklab, var(--stamp) 82%, black), 0 6px 0 -2px color-mix(in oklab, var(--stamp) 90%, black), var(--shadow); }
 .bundle strong { font-family: var(--font-display); font-weight: 400; font-size: 23px; }
 .holes { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(6, 1fr); border: 2px solid var(--rule); background: var(--rule); gap: 2px; }
 .holes li { background: var(--paper-deep); min-height: 116px; display: flex; flex-direction: column; justify-content: flex-end; padding: 12px; box-shadow: inset 0 9px 13px -6px rgb(20 30 20 / 0.36); line-height: 1.25; font-size: 14px; }
@@ -566,7 +580,8 @@ body:has(.bulk) [data-sonner-toaster] { bottom: 112px !important; }
 }
 @media (max-width: 700px) {
   .month-pick { width: 100%; }
-  .month-pick .input { flex: 1; min-width: 0; min-height: 44px; }
+  .month-pick .input { flex: 1; min-width: 0; min-height: 44px; padding-left: 9px; padding-right: 25px; background-position: right 13px center, right 7px center; }
+  .month-pick .btn { padding: 0 10px; }
   .bars, .bars tbody { display: block; }
   .bars tr { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 10px 0 12px; }
   .bars th { width: auto; padding: 0; }

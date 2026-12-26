@@ -74,6 +74,8 @@ describe('safe to spend', () => {
 test('canceling saves every payment in the next 12 months', () => {
   expect(savedInAYear(subscription({ nextDate: '2026-06-02' }), '2026-05-28')).toBe(12 * 1199);
   expect(savedInAYear(subscription({ interval: 'yearly', nextDate: '2027-01-02' }), '2026-05-28')).toBe(1199);
+  // Canceled a while ago: the next date is in the past, and it is still 12 payments.
+  expect(savedInAYear(subscription({ status: 'canceled', canceledOn: '2026-12-26', nextDate: '2026-12-28', anchor: 28 }), '2027-01-30')).toBe(12 * 1199);
 });
 test('refunds lower a month, transfers are left out, and splits count in their own category', () => {
   const made = book({

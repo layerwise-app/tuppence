@@ -112,7 +112,7 @@ export function Shell({ children, skeleton }: { children: ReactNode; skeleton?: 
               <Link to='/settings' className='btn'>Open Settings</Link>
             </div>
           ) : null}
-          {ready && mode === 'sample' ? <SampleBanner /> : null}
+          {ready && mode === 'sample' ? <SampleBanner home={path === '/'} /> : null}
           {ready ? children : stuck ? <NotHere signedOut={sync.status === 'signed-out'} retry={() => void client.syncNow()} /> : (skeleton ?? <Waiting />)}
         </main>
       </div>
@@ -128,12 +128,14 @@ export function Shell({ children, skeleton }: { children: ReactNode; skeleton?: 
   );
 }
 
-function SampleBanner() {
+/** Said in full on Home, and in 1 line on the other pages and on phones. */
+function SampleBanner({ home }: { home: boolean }) {
   const { album, book } = useAlbum();
   const owner = book.settings.get('settings')?.ownerName;
   return (
-    <div className='banner'>
-      <p>You are looking at the sample album of {owner || 'Noor Whitfield'}, a made-up physical therapist in Asheville. Change anything you like. It stays in this browser.</p>
+    <div className={cn('banner banner-sample', !home && 'banner-slim')}>
+      <p className='sample-short'>A made-up sample, kept in this browser.</p>
+      <p className='sample-full'>You are looking at the sample album of {owner || 'Noor Whitfield'}, a made-up physical therapist in Asheville. Change anything you like. It stays in this browser.</p>
       <button type='button' className='btn' onClick={() => void album.startEmpty()}>Start with my own</button>
     </div>
   );

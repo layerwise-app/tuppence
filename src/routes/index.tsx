@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { BillForm, IncomeForm } from '~/components/album/forms';
 import { PaydayLine, parsePlan, type LineItem } from '~/components/album/PaydayLine';
 import { PickedStamp } from '~/components/album/PickedStamp';
@@ -10,7 +10,7 @@ import { whatChanged } from '~/lib/changes';
 import { addDays, plural, relativeDay, shortWeekdayDate, weekdayDate, type Day } from '~/lib/dates';
 import { newId, type Bill, type Change } from '~/lib/model';
 import { parseAmount } from '~/lib/money';
-import { dueBetween, safeToSpend, type Due } from '~/lib/schedule';
+import { dueBetween, safeToSpend, type Due, type SafeToSpend } from '~/lib/schedule';
 import { site, siteUrl } from '~/lib/site';
 import { useAlbum } from '~/store/client';
 import { seo } from '~/utils/seo';
@@ -97,6 +97,7 @@ function Safe() {
     setText('');
   };
   const txOf = (accountId: string) => [...book.transactions.values()].filter((t) => t.accountId === accountId).map((t) => t.id);
+  const total = view.accounts.some((a) => a.account.type === 'card') ? 'In the bank, after the card' : 'In the bank';
   const allTx = view.accounts.flatMap((a) => txOf(a.account.id));
   const paid = (due: Due) => [...book.transactions.values()].filter((t) => t.subscriptionId === due.id || t.billId === due.id).map((t) => t.id);
 
@@ -114,7 +115,7 @@ function Safe() {
             ? planIn
               ? <>With {plan.name.toLowerCase()} on {shortWeekdayDate(plan.date)}, down from <Amt value={view.safe} currency={view.currency} />.</>
               : <>{plan.name} falls after payday, so nothing changes.</>
-            : <>What the bank holds, less {plural(view.due.length, 'payment')} due before payday{view.keep ? ' and the amount you keep back' : ''}.</>}
+            : <SumInWords view={view} />}
           {' '}<button type='button' className='link' aria-expanded={shown} aria-controls='sum' onClick={() => setShown(!shown)}>{shown ? 'Hide the sum' : 'Show the sum'}</button>
         </p>
         <form className='plan' onSubmit={(e) => { e.preventDefault(); keepPlan(); }}>
@@ -140,7 +141,7 @@ function Safe() {
                   <td><NumberButton onClick={() => behind({ title: account.name, ids: txOf(account.id), note: <>It opened with <Amt value={account.opening} currency={account.currency} />. With these, it holds <Amt value={balance} currency={account.currency} />.</> })}><Amt value={inHome} currency={view.currency} /></NumberButton></td>
                 </tr>
               ))}
-              <tr className='ledger-total'><th scope='row'>In the bank</th><td><NumberButton onClick={() => behind({ title: 'In the bank', ids: allTx })}><Amt value={view.balance} currency={view.currency} /></NumberButton></td></tr>
+              <tr className='ledger-total'><th scope='row'>{total}</th><td><NumberButton onClick={() => behind({ title: total, ids: allTx })}><Amt value={view.balance} currency={view.currency} /></NumberButton></td></tr>
               {view.due.map((due) => (
                 <tr key={due.key}>
                   <th scope='row'>{due.name}, <span className='soft'>{due.late ? 'late' : shortWeekdayDate(due.date)}</span></th>
@@ -161,6 +162,23 @@ function Safe() {
       <Modal open={editing !== null} onClose={() => setEditing(null)} title={editing?.name ?? ''}>{editing ? <BillForm key={editing.id} bill={editing} onDone={() => setEditing(null)} /> : null}</Modal>
       <Modal open={asking} onClose={() => setAsking(false)} title='Payday'><IncomeForm onDone={() => setAsking(false)} /></Modal>
     </section>
+  );
+}
+
+/** The big amount in 1 sentence. It names everything the sum takes away. */
+function SumInWords({ view }: { view: SafeToSpend }) {
+  const cards = view.accounts.filter((a) => a.account.type === 'card');
+  const owed = -cards.reduce((n, a) => n + a.inHome, 0);
+  const card = cards.length > 1 ? 'your credit cards' : 'your credit card';
+  const less: ReactNode[] = [];
+  if (owed > 0) less.push(<><Amt value={owed} currency={view.currency} /> owed on {card}</>);
+  if (view.due.length) less.push(`${plural(view.due.length, 'payment')} due before payday`);
+  if (view.keep) less.push('the amount you keep back');
+  return (
+    <>
+      What the bank holds{cards.length && owed <= 0 ? (owed ? <>, with <Amt value={-owed} currency={view.currency} /> in your favor on {card}</> : `, with nothing owed on ${card}`) : null}
+      {less.map((part, i) => <Fragment key={i}>{i === 0 ? ', less ' : i < less.length - 1 ? ', ' : less.length > 2 ? ', and ' : ' and '}{part}</Fragment>)}.
+    </>
   );
 }
 

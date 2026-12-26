@@ -65,7 +65,7 @@ function Picked({ sub, onClose }: { sub: Subscription; onClose: () => void }) {
   const small = typeof window !== 'undefined' && window.innerWidth < 700;
   const size = stampSize(sub.picture, small ? 206 : 300);
   const payments = useMemo(() => paymentsOf(book, sub), [book, sub]);
-  const saved = sub.status === 'canceled' && sub.canceledOn ? savedInAYear(sub, sub.canceledOn) : 0;
+  const saved = sub.status === 'canceled' ? savedInAYear(sub, today) : 0;
   const counted = useCountUp(saved, struck > 0 && sub.status === 'canceled');
   const late = paidAfterCancel(book, sub);
   const change = (label: string, patch: Partial<Subscription>, options?: { quiet?: boolean }) =>
@@ -109,21 +109,21 @@ function Picked({ sub, onClose }: { sub: Subscription; onClose: () => void }) {
           <EditStamp sub={sub} onDone={() => setEditing(false)} />
         ) : (
           <>
-            {sub.status === 'canceled' ? (
-              <div className='saved' role='status'>
-                <span>Saved this year</span>
-                <Amt className='saved-number' value={counted} currency={sub.currency} />
-                <p>What it would have cost in the 12 months after {longDate(sub.canceledOn!)}.</p>
-              </div>
-            ) : (
-              <p className='picked-price'><Amt value={sub.price} currency={sub.currency} /> <span>{everyWords(sub.interval)}</span></p>
-            )}
             {late.length ? (
               <div className='banner banner-alarm' role='alert'>
                 <p><Amt value={Math.abs(late[0]!.amount)} currency={sub.currency} /> still went out on {mediumDate(late[0]!.date)}, after you canceled.</p>
                 <button type='button' className='btn' onClick={() => behind({ title: sub.name, ids: late.map((t) => t.id) })}>See it</button>
               </div>
             ) : null}
+            {sub.status === 'canceled' ? (
+              <div className='saved' role='status'>
+                <span>{late.length ? 'You would save' : 'You save'}</span>
+                <Amt className='saved-number' value={counted} currency={sub.currency} />
+                <p>{late.length ? 'over the next 12 months, once the payments stop.' : 'over the next 12 months.'} Canceled on {longDate(sub.canceledOn!)}.</p>
+              </div>
+            ) : (
+              <p className='picked-price'><Amt value={sub.price} currency={sub.currency} /> <span>{everyWords(sub.interval)}</span></p>
+            )}
             <dl className='facts'>
               {sub.status !== 'canceled' ? <div><dt>{sub.status === 'trial' ? 'Trial ends' : sub.status === 'paused' ? 'Paused' : 'Next payment'}</dt><dd>{sub.status === 'paused' ? 'No payments expected' : next ? <>{longDate(next)}, {relativeDay(next, today)}</> : 'None'}</dd></div> : null}
               <div><dt>Costs</dt><dd><Amt value={perMonth(sub.price, sub.interval)} currency={sub.currency} /> a month, <Amt value={perYear(sub.price, sub.interval)} currency={sub.currency} /> a year</dd></div>

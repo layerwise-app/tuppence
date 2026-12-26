@@ -14,7 +14,7 @@ and then the same album syncs between their devices.
 
 ```bash
 pnpm dev            # run it locally (Layerwise runs this for you)
-pnpm test           # 141 tests: money, dates, CSV files, imports, sync, permissions
+pnpm test           # 142 tests: money, dates, CSV files, imports, sync, permissions
 pnpm lint
 pnpm check-types
 pnpm build

@@ -187,6 +187,8 @@ export function savedInAYear(sub: Subscription, from: Day): number {
   let count = 0;
   let date = nextDue(sub, from);
   if (date === null || sub.interval === 'once') return 0;
+  // A payment that was due earlier isn't in the next 12 months.
+  while (date < from) date = follow(date, sub.interval, sub.anchor);
   for (; date < end && count < 60; count++) date = follow(date, sub.interval, sub.anchor);
   return count * sub.price;
 }

@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import { guessMapping, readRows } from '~/lib/csv';
 import { changesForPlan, changesToUndoImport, planImport, practiceFile, withIds } from '~/lib/importer';
 import type { Book, Import } from '~/lib/model';
+import { paidAfterCancel, whatChanged } from '~/lib/changes';
 import { makeSample } from '~/lib/sample';
 import { balances } from '~/lib/schedule';
 import { Album } from '~/store/album';
@@ -137,4 +138,15 @@ test('5,000 rows are planned in under 2 seconds', () => {
   const started = performance.now();
   expect(plan(book({ accounts: [account()] }), `Date,Description,Amount\n${lines.join('\n')}\n`, 'i1').added).toHaveLength(5000);
   expect(performance.now() - started).toBeLessThan(2000);
+});
+
+test('a payment after canceling raises a flag, and the stamp stays canceled', async () => {
+  const album = await openWith(makeSample(TODAY));
+  const sub = [...album.state.book.subscriptions.values()].find((s) => s.name === 'Lantern Row')!;
+  await album.commit('Cancel', [{ t: 'subscriptions', id: sub.id, row: { ...sub, status: 'canceled', canceledOn: TODAY } }]);
+  await bring(album, 'Date,Description,Amount\n2027-01-15,SQ *BLUE HERON 0921,-4.75\n2027-01-28,LANTERN ROW VIDEO,-17.99\n', 'later', sub.accountId!);
+  const after = album.state.book.subscriptions.get(sub.id)!;
+  expect(after.status).toBe('canceled');
+  expect(paidAfterCancel(album.state.book, after).map((t) => [t.date, t.amount])).toEqual([['2027-01-28', -1799]]);
+  expect(whatChanged(album.state.book, '2027-01-30')[0]).toMatchObject({ kind: 'after-cancel', title: 'Lantern Row still took a payment' });
 });

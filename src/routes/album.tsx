@@ -26,7 +26,7 @@ type Spot = { id: string; x: number; y: number; w: number; h: number; scale: num
 type Heading = { text: string; y: number };
 
 const GAP = 26;
-const CAPTION = 50;
+const CAPTION = 67;
 
 /** Lays stamps out like an album page: centered rows, standing on 1 line. */
 function layout(groups: { heading: string; subs: Subscription[] }[], width: number, most: number): { spots: Map<string, Spot>; headings: Heading[]; height: number } {
@@ -111,14 +111,19 @@ function AlbumPage() {
     totals.set(s.currency, { month: t.month + perMonth(s.price, s.interval), year: t.year + perYear(s.price, s.interval) });
   }
   const saved = new Map<Currency, number>();
-  for (const s of subs) if (s.status === 'canceled' && s.canceledOn) saved.set(s.currency, (saved.get(s.currency) ?? 0) + savedInAYear(s, s.canceledOn));
+  for (const s of subs) {
+    // Money that still goes out isn't saved.
+    if (s.status !== 'canceled' || paidAfterCancel(book, s).length) continue;
+    const ahead = savedInAYear(s, today);
+    if (ahead) saved.set(s.currency, (saved.get(s.currency) ?? 0) + ahead);
+  }
   const order = groups.flatMap((g) => g.subs);
 
   return (
     <>
       <PageHead title='The album' aside={<><div className='choices' role='group' aria-label='Sort by'>{SORTS.map(([value, label]) => <button key={value} type='button' aria-pressed={sort === value} onClick={() => setSort(value)}>{label}</button>)}</div><button type='button' className='btn btn-primary' onClick={() => setAdding(true)}>Add a stamp</button></>}>
-        {live.length ? <>{plural(live.length, 'subscription')}: {[...totals].map(([c, t], i) => <span key={c}>{i ? ', plus ' : ''}<Amt value={t.month} currency={c} /> a month, <Amt value={t.year} currency={c} /> a year</span>)}. The bigger the stamp, the more it costs.</> : 'Subscriptions live here as stamps, sized by what they cost in a year.'}
-        {saved.size ? <> You saved {[...saved].map(([c, n], i) => <span key={c}>{i ? ' and ' : ''}<Amt value={n} currency={c} /></span>)} this year by canceling.</> : null}
+        {live.length ? <>{plural(live.length, 'subscription')}: {[...totals].map(([c, t], i) => <span key={c}>{i ? ', plus ' : ''}<Amt value={t.month} currency={c} /> a month, <Amt value={t.year} currency={c} /> a year</span>)}. The bigger the stamp, the more it costs in a year.</> : 'Subscriptions live here as stamps, sized by what they cost in a year.'}
+        {saved.size ? <> You save {[...saved].map(([c, n], i) => <span key={c}>{i ? ' and ' : ''}<Amt value={n} currency={c} /></span>)} over the next 12 months by canceling.</> : null}
       </PageHead>
       {subs.length === 0 ? (
         <div className='sheet sheet-empty'>
@@ -155,7 +160,8 @@ function Caption({ book, sub, today, late }: { book: Book; sub: Subscription; to
   return (
     <span className='caption'>
       <span className='caption-name'>{sub.name}</span>
-      {flag ? <span className='caption-flag'>{flag}</span> : <span className='caption-date'>{sub.status === 'paused' ? 'Paused' : sub.status === 'canceled' ? `Canceled ${shortDate(sub.canceledOn!)}` : next ? `${shortDate(next)}, ${everyWords(sub.interval).replace(/^a /, '').replace('every 3 months', 'quarterly').replace(/^(week|month|year)$/, '$1ly')}` : ''}</span>}
+      <span><Amt value={sub.price} currency={sub.currency} /> {sub.interval === 'quarterly' ? 'a quarter' : everyWords(sub.interval)}</span>
+      {flag ? <span className='caption-flag'>{flag}</span> : <span className='caption-date'>{sub.status === 'paused' ? 'Paused' : sub.status === 'canceled' ? `Canceled ${shortDate(sub.canceledOn!)}` : next ? `Next ${shortDate(next)}` : ''}</span>}
     </span>
   );
 }
