@@ -9,7 +9,7 @@ import { limits, type Currency } from '~/config/tuppence';
 import type { Mapping, ReadResult } from '~/lib/csv';
 import { longDate, mediumDate, plural } from '~/lib/dates';
 import { guessKind, type Found } from '~/lib/detect';
-import { changesForPlan, changesToUndoImport, practiceFile, whyFound, type Plan } from '~/lib/importer';
+import { accountForFile, changesForPlan, changesToUndoImport, practiceFile, whyFound, type Plan } from '~/lib/importer';
 import { newId, type Account, type Change, type Import, type Subscription } from '~/lib/model';
 import { parseAmount } from '~/lib/money';
 import { LimitError } from '~/store/album';
@@ -56,7 +56,9 @@ function ImportPage() {
   const [paste, setPaste] = useState('');
   const [opened, setOpened] = useState<Opened | null>(null);
   const accounts = [...book.accounts.values()];
-  const [accountId, setAccountId] = useState(accounts[0]?.id ?? NEW);
+  // Nothing is picked until a file is open, so the choice always comes from the album as it is then.
+  const [picked, setPicked] = useState<string | null>(null);
+  const accountId = picked ?? accountForFile(book) ?? NEW;
   const [fresh, setFresh] = useState({ name: '', type: 'checking' as Account['type'], currency: (book.settings.get('settings')?.homeCurrency ?? 'USD') as Currency, balance: '' });
   const currency = book.accounts.get(accountId)?.currency ?? fresh.currency;
 
@@ -69,11 +71,13 @@ function ImportPage() {
     setStep({ at: 'reading' });
     try {
       const size = bytes.byteLength;
-      const answer = await read().ask({ type: 'open', bytes, isCard: book.accounts.get(accountId)?.type === 'card' }, [bytes]);
+      const { book } = album.state;
+      const usual = book.accounts.get(accountForFile(book) ?? '');
+      const answer = await read().ask({ type: 'open', bytes, isCard: usual?.type === 'card' }, [bytes]);
       const past = [...book.imports.values()].filter((i) => i.signature === answer.guess.signature).sort((a, b) => b.updatedAt - a.updatedAt)[0];
       const mapping = past ? (JSON.parse(past.mapping) as Mapping) : answer.guess.mapping;
-      const from = past && book.accounts.has(past.accountId) ? past.accountId : accountId;
-      setAccountId(from);
+      const from = accountForFile(book, answer.guess.signature) ?? NEW;
+      setPicked(from);
       const shown = await read().ask({ type: 'preview', mapping, currency: book.accounts.get(from)?.currency ?? currency });
       setOpened({ name, bytes: size, mapping, signature: answer.guess.signature, unsure: past ? [] : answer.guess.unsure, remembered: !!past, head: shown.head, read: shown.read, rowCount: shown.rowCount });
       setStep({ at: 'check' });
@@ -81,7 +85,7 @@ function ImportPage() {
       setError(e instanceof Error ? e.message : "This file couldn't be read.");
       setStep({ at: 'start' });
     }
-  }, [accountId, book, currency]);
+  }, [album, currency]);
 
   const correct = async (patch: Partial<Mapping>, money = currency) => {
     if (!opened) return;
@@ -196,7 +200,7 @@ function ImportPage() {
           account={
             <>
               <Field label='Which account is this file from?'>
-                <select className='input' value={book.accounts.has(accountId) ? accountId : NEW} onChange={(e) => { setAccountId(e.target.value); void correct({}, book.accounts.get(e.target.value)?.currency ?? fresh.currency); }}>
+                <select className='input' value={book.accounts.has(accountId) ? accountId : NEW} onChange={(e) => { setPicked(e.target.value); void correct({}, book.accounts.get(e.target.value)?.currency ?? fresh.currency); }}>
                   {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
                   <option value={NEW}>A new account</option>
                 </select>

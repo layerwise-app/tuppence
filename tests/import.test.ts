@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { guessMapping, readRows } from '~/lib/csv';
-import { changesForPlan, changesToUndoImport, planImport, practiceFile, withIds } from '~/lib/importer';
+import { accountForFile, changesForPlan, changesToUndoImport, planImport, practiceFile, withIds } from '~/lib/importer';
 import type { Book, Import } from '~/lib/model';
 import { paidAfterCancel, whatChanged } from '~/lib/changes';
 import { makeSample } from '~/lib/sample';
@@ -149,4 +149,28 @@ test('a payment after canceling raises a flag, and the stamp stays canceled', as
   expect(after.status).toBe('canceled');
   expect(paidAfterCancel(album.state.book, after).map((t) => [t.date, t.amount])).toEqual([['2027-01-28', -1799]]);
   expect(whatChanged(album.state.book, '2027-01-30')[0]).toMatchObject({ kind: 'after-cancel', title: 'Lantern Row still took a payment' });
+});
+
+describe('the account a file belongs to', () => {
+  /** What comes back from the browser's storage: every table sorted by ID. */
+  const reloaded = (from: Book) =>
+    Object.fromEntries(Object.entries(from).map(([t, rows]) => [t, new Map([...(rows as Map<string, unknown>)].sort(([a], [b]) => (a < b ? -1 : 1)))])) as unknown as Book;
+
+  test('the first load picks the same one as a reload, and the practice file doubles nothing', () => {
+    const first = makeSample(TODAY);
+    const again = reloaded(first);
+    expect([...first.accounts.keys()]).not.toEqual([...again.accounts.keys()]);
+    for (const from of [first, again]) {
+      expect(accountForFile(from)).toBe('sample-card');
+      const made = plan(from, practiceFile(TODAY), 'i1', accountForFile(from)!);
+      expect([made.added.length, made.skipped]).toEqual([60, 2]);
+    }
+  });
+  test('the last file of the same layout decides, as long as its account is still there', () => {
+    const from = book({ accounts: [account({ id: 'b' }), account({ id: 'a' }), account({ id: 'c' })] });
+    for (const [i, id] of ['b', 'c', 'gone'].entries()) from.imports.set(`i${i}`, { ...record(`i${i}`, id), updatedAt: i + 1 });
+    expect(accountForFile(from, 's')).toBe('c');
+    expect(accountForFile(from, 'another bank')).toBe('a');
+    expect(accountForFile(book({}))).toBeNull();
+  });
 });

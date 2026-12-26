@@ -315,6 +315,21 @@ export function changesToUndoImport(book: Book, importId: string): Change[] {
   return changes;
 }
 
+/**
+ * The account a file most likely belongs to: the one its layout was used for
+ * last, or else the first by ID. A new album holds its accounts in the order
+ * they were made, and a saved one gives them back by ID, so going by the order
+ * of the map would pick a different account after a reload.
+ */
+export function accountForFile(book: Book, signature?: string): string | null {
+  let past: Import | undefined;
+  if (signature !== undefined)
+    for (const i of book.imports.values())
+      if (i.signature === signature && book.accounts.has(i.accountId) && i.updatedAt > (past?.updatedAt ?? -1)) past = i;
+  if (past) return past.accountId;
+  return [...book.accounts.keys()].reduce<string | null>((first, id) => (first === null || id < first ? id : first), null);
+}
+
 /** A practice file in the style of a bank the sample doesn't use. */
 export function practiceFile(today: Day): string {
   const rows: [Day, string, string][] = [];
