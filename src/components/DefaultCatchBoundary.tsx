@@ -1,53 +1,20 @@
-import {
-  ErrorComponent,
-  Link,
-  rootRouteId,
-  useMatch,
-  useRouter,
-} from '@tanstack/react-router'
-import type { ErrorComponentProps } from '@tanstack/react-router'
+import { Link, useRouter } from '@tanstack/react-router';
 
-export function DefaultCatchBoundary({ error }: ErrorComponentProps) {
-  const router = useRouter()
-  const isRoot = useMatch({
-    strict: false,
-    select: (state) => state.id === rootRouteId,
-  })
-
-  console.error(error)
-
+/** Shown when a page breaks. It never prints the error, which may hold data. */
+export function DefaultCatchBoundary() {
+  const router = useRouter();
   return (
-    <div className="min-w-0 flex-1 p-4 flex flex-col items-center justify-center gap-6">
-      <ErrorComponent error={error} />
-      <div className="flex gap-2 items-center flex-wrap">
-        <button
-          onClick={() => {
-            router.invalidate()
-          }}
-          className={`px-2 py-1 bg-gray-600 dark:bg-gray-700 rounded-sm text-white uppercase font-extrabold`}
-        >
-          Try Again
-        </button>
-        {isRoot ? (
-          <Link
-            to="/"
-            className={`px-2 py-1 bg-gray-600 dark:bg-gray-700 rounded-sm text-white uppercase font-extrabold`}
-          >
-            Home
-          </Link>
-        ) : (
-          <Link
-            to="/"
-            className={`px-2 py-1 bg-gray-600 dark:bg-gray-700 rounded-sm text-white uppercase font-extrabold`}
-            onClick={(e) => {
-              e.preventDefault()
-              window.history.back()
-            }}
-          >
-            Go Back
-          </Link>
-        )}
+    <div className='desk'>
+      <div className='leaf'>
+        <main id='main' className='leaf-inner'>
+          <h1 className='modal-title'>This page didn't open</h1>
+          <p className='lede'>Your album is safe where it is kept. Try the page again, or go back to Home.</p>
+          <div className='row-actions'>
+            <button type='button' className='btn btn-primary' onClick={() => void router.invalidate()}>Try again</button>
+            <Link to='/' className='btn'>Go to Home</Link>
+          </div>
+        </main>
       </div>
     </div>
-  )
+  );
 }

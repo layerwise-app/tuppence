@@ -23,16 +23,17 @@ type Site = {
 
 /** What search engines and link previews read about this site. */
 export const site: Site = {
-  name: 'My App',
-  description: 'Built with Layerwise',
+  name: 'Tuppence',
+  description:
+    'See what every subscription costs, which bills are coming, and what is safe to spend before payday. Private, with no account needed.',
   url: '',
-  image: '',
-  imageAlt: '',
+  image: '/og-image.png',
+  imageAlt: 'A sheet of engraved postage stamps, 1 for each subscription, on album paper',
   googleSiteVerification: ''
 };
 
 /** Public pages in `/sitemap.xml`. Add every page search engines should find. */
-export const sitemapPaths: string[] = ['/'];
+export const sitemapPaths: string[] = ['/', '/album'];
 
 const requestOrigin = createIsomorphicFn()
   .server(() => getRequestUrl().origin)

@@ -1,210 +1,58 @@
-import { useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { useMutation } from '@tanstack/react-query';
+import { useState } from 'react';
+import { AuthPage } from '~/components/album/AuthPage';
+import { Field } from '~/components/album/ui';
 import { track } from '~/lib/analytics';
 import { authClient } from '~/lib/auth-client';
-import { Button } from '~/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle
-} from '~/components/ui/card';
-import { Input } from '~/components/ui/input';
-import { Label } from '~/components/ui/label';
-import {
-  InputOTP,
-  InputOTPGroup,
-  InputOTPSlot
-} from '~/components/ui/input-otp';
 import { seo } from '~/utils/seo';
 
 export const Route = createFileRoute('/forgot-password')({
-  head: () => seo({ title: 'Reset your password', noindex: true }),
+  head: () => seo({ title: 'Reset your password | Tuppence', noindex: true }),
   component: ForgotPasswordPage
 });
 
 function ForgotPasswordPage() {
-  const [email, setEmail] = useState('');
-  const [otp, setOtp] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const passwordsMatch = password === confirmPassword;
-
-  const requestReset = useMutation({
-    mutationFn: async () => {
-      const { error } = await authClient.emailOtp.requestPasswordReset({
-        email
-      });
-      if (error) throw new Error(error.message ?? 'Failed to send reset code');
-    }
-  });
-
-  const resetPassword = useMutation({
-    mutationFn: async () => {
-      const { error } = await authClient.emailOtp.resetPassword({
-        email,
-        otp,
-        password
-      });
-      if (error) throw new Error(error.message ?? 'Failed to reset password');
-    },
-    onSuccess: () => track('password_reset_completed')
-  });
-
-  if (resetPassword.isSuccess) {
-    return (
-      <div className='flex min-h-svh items-center justify-center p-4'>
-        <Card className='w-full max-w-sm'>
-          <CardHeader>
-            <CardTitle>Password reset</CardTitle>
-            <CardDescription>
-              Your password has been updated. You can now sign in.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button asChild className='w-full'>
-              <Link to='/sign-in'>Back to sign in</Link>
-            </Button>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
-
+  const [step, setStep] = useState<'email' | 'code' | 'done'>('email');
+  const [form, setForm] = useState({ email: '', code: '', password: '' });
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const field = (name: keyof typeof form) => ({ value: form[name], onChange: (e: React.ChangeEvent<HTMLInputElement>) => { setForm({ ...form, [name]: e.target.value }); setError(''); } });
+  const send = async () => {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) return setError('Type your email address.');
+    setBusy(true);
+    const { error: failed } = await authClient.emailOtp.requestPasswordReset({ email: form.email.trim() });
+    setBusy(false);
+    if (failed) return setError(failed.status === 429 ? (failed.message ?? 'Too many tries.') : 'The email did not go out. Try again later.');
+    setStep('code');
+  };
+  const reset = async () => {
+    if (!/^\d{6}$/.test(form.code.trim())) return setError('Type the 6 digits from the email.');
+    if (form.password.length < 8) return setError('Use at least 8 characters for the password.');
+    setBusy(true);
+    const { error: failed } = await authClient.emailOtp.resetPassword({ email: form.email.trim(), otp: form.code.trim(), password: form.password });
+    setBusy(false);
+    if (failed) return setError(failed.status === 429 ? (failed.message ?? 'Too many tries.') : 'That code is wrong or too old. Send a new one.');
+    track('password_reset_completed');
+    setStep('done');
+  };
+  if (step === 'done')
+    return <AuthPage title='Your password is new' lede='Other devices are signed out. Sign in with it here.'><Link to='/sign-in' className='btn btn-primary'>Sign in</Link></AuthPage>;
   return (
-    <div className='flex min-h-svh items-center justify-center p-4'>
-      <Card className='w-full max-w-sm'>
-        <CardHeader>
-          <CardTitle>Reset your password</CardTitle>
-          <CardDescription>
-            We’ll send a six-digit reset code to your email.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className='flex flex-col gap-4'>
-          <form
-            className='flex flex-col gap-4'
-            onSubmit={(event) => {
-              event.preventDefault();
-              setOtp('');
-              resetPassword.reset();
-              requestReset.mutate();
-            }}
-          >
-            <div className='flex flex-col gap-2'>
-              <Label htmlFor='email'>Email</Label>
-              <div className='flex gap-2'>
-                <Input
-                  id='email'
-                  type='email'
-                  autoComplete='email'
-                  required
-                  value={email}
-                  onChange={(event) => {
-                    setEmail(event.target.value);
-                    setOtp('');
-                    requestReset.reset();
-                    resetPassword.reset();
-                  }}
-                />
-                <Button type='submit' disabled={requestReset.isPending}>
-                  {requestReset.isPending
-                    ? 'Sending…'
-                    : requestReset.isSuccess
-                      ? 'Resend code'
-                      : 'Send code'}
-                </Button>
-              </div>
-            </div>
-            {requestReset.error ? (
-              <p className='text-sm text-destructive'>
-                {requestReset.error.message}
-              </p>
-            ) : null}
-          </form>
-          {requestReset.isSuccess ? (
-            <form
-              className='flex flex-col gap-4'
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (!passwordsMatch) return;
-                resetPassword.mutate();
-              }}
-            >
-              <p className='text-sm text-muted-foreground'>
-                Enter the code sent to {email} and choose a new password.
-              </p>
-              <InputOTP
-                maxLength={6}
-                value={otp}
-                onChange={(value) => {
-                  setOtp(value);
-                  resetPassword.reset();
-                }}
-              >
-                <InputOTPGroup>
-                  {Array.from({ length: 6 }, (_, index) => (
-                    <InputOTPSlot key={index} index={index} />
-                  ))}
-                </InputOTPGroup>
-              </InputOTP>
-              <div className='flex flex-col gap-2'>
-                <Label htmlFor='password'>New password</Label>
-                <Input
-                  id='password'
-                  type='password'
-                  autoComplete='new-password'
-                  minLength={8}
-                  required
-                  value={password}
-                  onChange={(event) => {
-                    setPassword(event.target.value);
-                    resetPassword.reset();
-                  }}
-                />
-              </div>
-              <div className='flex flex-col gap-2'>
-                <Label htmlFor='confirm-password'>Confirm new password</Label>
-                <Input
-                  id='confirm-password'
-                  type='password'
-                  autoComplete='new-password'
-                  minLength={8}
-                  required
-                  aria-invalid={confirmPassword ? !passwordsMatch : undefined}
-                  value={confirmPassword}
-                  onChange={(event) => {
-                    setConfirmPassword(event.target.value);
-                    resetPassword.reset();
-                  }}
-                />
-                {confirmPassword && !passwordsMatch ? (
-                  <p className='text-sm text-destructive'>
-                    Passwords do not match.
-                  </p>
-                ) : null}
-              </div>
-              {resetPassword.error ? (
-                <p className='text-sm text-destructive'>
-                  {resetPassword.error.message}
-                </p>
-              ) : null}
-              <Button
-                type='submit'
-                disabled={
-                  otp.length < 6 || !passwordsMatch || resetPassword.isPending
-                }
-              >
-                {resetPassword.isPending ? 'Resetting…' : 'Reset password'}
-              </Button>
-            </form>
-          ) : null}
-          <Button variant='link' asChild className='h-auto p-0'>
-            <Link to='/sign-in'>Back to sign in</Link>
-          </Button>
-        </CardContent>
-      </Card>
-    </div>
+    <AuthPage title='Reset your password' lede={step === 'email' ? 'We send a 6-digit code to your address. It works for 5 minutes.' : `If ${form.email.trim()} has an account, a code is on its way.`}>
+      <form className='form' noValidate onSubmit={(e) => { e.preventDefault(); void (step === 'email' ? send() : reset()); }}>
+        {step === 'email' ? <Field label='Email'><input className='input' type='email' autoComplete='email' maxLength={254} {...field('email')} /></Field> : (
+          <>
+            <Field label='Code'><input className='input code' inputMode='numeric' autoComplete='one-time-code' maxLength={6} autoFocus {...field('code')} /></Field>
+            <Field label='New password' hint='At least 8 characters.'><input className='input' type='password' autoComplete='new-password' maxLength={128} {...field('password')} /></Field>
+          </>
+        )}
+        {error ? <p className='field-error' role='alert'>{error}</p> : null}
+        <div className='row-actions' style={{ marginTop: 0 }}>
+          <button type='submit' className='btn btn-primary' disabled={busy}>{step === 'email' ? (busy ? 'Sending' : 'Send the code') : busy ? 'Saving' : 'Save the password'}</button>
+          {step === 'code' ? <button type='button' className='btn' disabled={busy} onClick={() => { setForm({ ...form, code: '' }); void send(); }}>Send a new code</button> : null}
+        </div>
+        <p className='note'><Link to='/sign-in' className='link'>Back to sign in</Link></p>
+      </form>
+    </AuthPage>
   );
 }

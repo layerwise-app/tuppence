@@ -10,8 +10,9 @@ import type * as React from 'react';
 import { ThemeProvider } from 'next-themes';
 import { DefaultCatchBoundary } from '~/components/DefaultCatchBoundary';
 import { NotFound } from '~/components/NotFound';
-import { Toaster } from '~/components/ui/sonner';
-import { TooltipProvider } from '~/components/ui/tooltip';
+import { Toaster } from 'sonner';
+import { ClientProvider } from '~/components/album/Shell';
+import { theme } from '~/config/tuppence';
 import { site } from '~/lib/site';
 import { seo } from '~/utils/seo';
 import '~/styles/app.css';
@@ -24,6 +25,8 @@ export const Route = createRootRouteWithContext<{
     meta: [
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
+      { name: 'theme-color', content: theme.light.desk, media: '(prefers-color-scheme: light)' },
+      { name: 'theme-color', content: theme.dark.desk, media: '(prefers-color-scheme: dark)' },
       ...(site.googleSiteVerification
         ? [
             {
@@ -34,11 +37,23 @@ export const Route = createRootRouteWithContext<{
         : []),
       ...seo({ title: site.name, description: site.description }).meta
     ],
-    links: [{ rel: 'icon', href: '/favicon.ico' }]
+    links: [
+      { rel: 'icon', href: '/favicon.ico', sizes: '32x32' },
+      { rel: 'icon', href: '/logo.svg', type: 'image/svg+xml' },
+      { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' },
+      { rel: 'manifest', href: '/site.webmanifest' }
+    ],
+    // Hides amounts before the first paint when the person left them hidden.
+    scripts: [
+      {
+        children:
+          "try{if(localStorage.getItem('tuppence:hide'))document.documentElement.setAttribute('data-hide','')}catch{}"
+      }
+    ]
   }),
-  errorComponent: (props) => (
+  errorComponent: () => (
     <RootDocument>
-      <DefaultCatchBoundary {...props} />
+      <DefaultCatchBoundary />
     </RootDocument>
   ),
   notFoundComponent: () => <NotFound />,
@@ -66,10 +81,8 @@ function RootDocument({ children }: { children: React.ReactNode }) {
           enableSystem
           disableTransitionOnChange
         >
-          <TooltipProvider>
-            {children}
-            <Toaster />
-          </TooltipProvider>
+          <ClientProvider>{children}</ClientProvider>
+          <Toaster position='bottom-center' mobileOffset={{ bottom: 78 }} offset={28} />
         </ThemeProvider>
         <Scripts />
       </body>

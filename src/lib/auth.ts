@@ -13,6 +13,9 @@ export const auth = betterAuth({
   baseURL: env.BETTER_AUTH_URL || undefined,
   secret: env.BETTER_AUTH_SECRET || undefined,
   advanced: {
+    // IP addresses are never stored. `auth-gate.server.ts` limits tries with
+    // hashed keys instead.
+    ipAddress: { disableIpTracking: true },
     defaultCookieAttributes: {
       sameSite: 'none',
       secure: true,
@@ -22,13 +25,18 @@ export const auth = betterAuth({
   database: drizzleAdapter(db, { provider: 'sqlite', schema }),
   emailAndPassword: {
     enabled: true,
+    // A new password signs out every other device.
+    revokeSessionsOnPasswordReset: true,
     password: { verify: verifyImportedPassword }
   },
+  rateLimit: { enabled: false },
   plugins: [
     emailOTP({
+      sendVerificationOnSignUp: true,
+      disableSignUp: true,
       otpLength: 6,
       expiresIn: 300,
-      allowedAttempts: 3,
+      allowedAttempts: 5,
       async sendVerificationOTP({ email, otp, type }) {
         await sendAuthEmail({
           email,
